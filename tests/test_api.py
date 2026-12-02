@@ -22,7 +22,14 @@ def test_api_lists_entities_and_rejects_duplicate_pair(tmp_path):
             "output_entity_id": "light.stair",
             "delay_seconds": 30,
             "enabled": True,
+            "schedule_enabled": True,
+            "schedule_start": "18:00",
+            "schedule_end": "05:00",
         }
-        assert client.post("/api/associations", json=payload).status_code == 200
+        created = client.post("/api/associations", json=payload)
+        assert created.status_code == 200
+        assert created.json()["schedule_enabled"] is True
+        assert created.json()["schedule_start"] == "18:00"
+        assert created.json()["schedule_end"] == "05:00"
         duplicate = client.post("/api/associations", json={**payload, "name": "Duplicada"})
         assert duplicate.status_code == 400

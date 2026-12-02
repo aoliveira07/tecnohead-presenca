@@ -31,6 +31,7 @@ class Runtime:
         now: Callable[[], float] = time.time,
         sleep: Callable[[float], Any] = asyncio.sleep,
         schedule_timers: bool = True,
+        current_minutes: Callable[[], int] | None = None,
     ):
         self.settings = settings
         self.store = ConfigStore(settings.data_dir)
@@ -38,6 +39,7 @@ class Runtime:
         self.now = now
         self.sleep = sleep
         self.schedule_timers = schedule_timers
+        self.current_minutes = current_minutes
         self.config = AppConfig()
         self.engines: dict[str, AssociationEngine] = {}
         self.catalog: dict[str, dict[str, Any]] = {}
@@ -206,6 +208,7 @@ class Runtime:
 
     async def process_due(self) -> None:
         for engine in list(self.engines.values()):
+            await engine.reconcile_schedule()
             await engine.process_due()
 
     def entities_payload(self) -> dict[str, Any]:
@@ -255,6 +258,7 @@ class Runtime:
             sleep=self.sleep,
             schedule_timers=self.schedule_timers,
             persisted=persisted.model_dump() if persisted else None,
+            current_minutes=self.current_minutes,
         )
 
     async def _watch_events(self) -> None:
@@ -273,6 +277,7 @@ class Runtime:
                 break
             await self.refresh_entities()
             for engine in list(self.engines.values()):
+                await engine.reconcile_schedule()
                 if engine.config.input_entity_id in self.current_states:
                     await engine.handle_state(
                         self.current_states[engine.config.input_entity_id], source="reconcile"

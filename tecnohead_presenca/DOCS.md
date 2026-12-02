@@ -11,6 +11,12 @@ O App mede somente o atraso configurado nele. Se um sensor físico permanece
 ativo por 30 segundos, um atraso de 30 segundos no App faz a saída apagar cerca
 de 60 segundos após a primeira passagem.
 
+Cada associação também pode ter uma janela diária própria. Por exemplo,
+18:00–05:00 fica ativa à noite e atravessa a meia-noite; 08:00–10:00 vale
+somente durante a manhã. Fora da janela, o sensor não liga a saída e uma saída
+que o App tenha ligado é desligada na virada do período, desde que nenhuma
+outra associação habilitada ainda precise mantê-la ligada.
+
 ## Regras importantes
 
 - `on` liga imediatamente a saída e cancela o desligamento pendente.
@@ -23,6 +29,9 @@ de 60 segundos após a primeira passagem.
   ou indisponível.
 - Ao editar, pausar ou excluir, tarefas antigas são canceladas e as saídas
   afetadas são recalculadas.
+- A janela é conferida continuamente pelo backend, mesmo sem nova mudança no
+  sensor. Associações antigas sem janela configurada continuam funcionando o
+  dia todo.
 
 ## Configuração recomendada
 
@@ -38,6 +47,7 @@ de 60 segundos após a primeira passagem.
 Com entidades de teste isoladas no HA, valide: uma passagem; segunda passagem
 durante o estado ativo; segunda passagem durante a espera; duas saídas com
 atrasos diferentes; dois sensores na mesma saída; atraso zero; pausa/edição;
-indisponibilidade; e reinício do App. No circuito físico, confirme primeiro o
+indisponibilidade; reinício do App; e a entrada e a saída da janela diária,
+inclusive horários que atravessam a meia-noite. No circuito físico, confirme primeiro o
 `binary_sensor` e o relé autorizado. Não adivinhe o canal Dingtian da escada.
 

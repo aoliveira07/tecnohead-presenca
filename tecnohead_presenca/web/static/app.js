@@ -37,6 +37,10 @@ function phaseText(association) {
   return association.phase_label;
 }
 
+function scheduleText(association) {
+  return association.schedule_enabled ? `⏰ ${association.schedule_start}–${association.schedule_end}` : "⟳ O dia todo";
+}
+
 function entityById(id, kind) {
   return (kind === "input" ? state.entities.inputs : state.entities.outputs).find((entity) => entity.entity_id === id);
 }
@@ -74,7 +78,7 @@ function renderAssociations() {
     return `<article class="association-card ${item.enabled ? "" : "paused"}">
       <div class="card-top"><div><p class="card-kicker">${item.enabled ? "ASSOCIAÇÃO ATIVA" : "PAUSADA"}</p><h3>${escapeHtml(item.name)}</h3></div><span class="phase-badge ${phaseClass(item)}"><i></i>${escapeHtml(phaseText(item))}</span></div>
       <div class="route"><div class="route-node"><span class="node-icon">⌁</span><div><small>Entrada</small><strong>${escapeHtml(input?.friendly_name || item.input_entity_id)}</strong><code>${escapeHtml(item.input_entity_id)}</code><em>Estado · ${escapeHtml(stateLabel(item.input_state))}</em></div></div><div class="route-line"></div><div class="route-node"><span class="node-icon output">◉</span><div><small>Saída</small><strong>${escapeHtml(output?.friendly_name || item.output_entity_id)}</strong><code>${escapeHtml(item.output_entity_id)}</code><em>Retorno HA · ${escapeHtml(stateLabel(outputState))}</em></div></div></div>
-      <div class="card-bottom"><span class="delay-chip">⏱ ${item.delay_seconds}s após repouso</span><span class="command-state">${escapeHtml(commandLabel)}</span></div>
+      <div class="card-bottom"><div class="card-chips"><span class="delay-chip">⏱ ${item.delay_seconds}s após repouso</span><span class="schedule-chip">${escapeHtml(scheduleText(item))}</span></div><span class="command-state">${escapeHtml(commandLabel)}</span></div>
       <div class="card-actions"><button class="button button-quiet small" data-action="edit" data-id="${escapeHtml(item.id)}">Editar</button><button class="button button-quiet small" data-action="toggle" data-id="${escapeHtml(item.id)}">${item.enabled ? "Pausar" : "Retomar"}</button><button class="button button-danger small" data-action="delete" data-id="${escapeHtml(item.id)}">Excluir</button></div>
     </article>`;
   }).join("");
@@ -106,20 +110,26 @@ async function refreshAll(force = false) {
 
 function resetForm() {
   state.editingId = null; $("association-id").value = ""; $("form-title").textContent = "Nova associação"; $("cancel-edit").classList.add("hidden"); $("save-button").textContent = "Salvar associação";
-  $("association-name").value = ""; $("delay-seconds").value = "30"; $("association-enabled").checked = true; $("input-search").value = ""; $("output-search").value = "";
+  $("association-name").value = ""; $("delay-seconds").value = "30"; $("association-enabled").checked = true; $("schedule-enabled").checked = false; $("schedule-start").value = "18:00"; $("schedule-end").value = "05:00"; $("input-search").value = ""; $("output-search").value = "";
   $("input-entity").value = ""; $("output-entity").value = ""; $("form-message").textContent = ""; renderEntitySelect("input"); renderEntitySelect("output");
+  updateScheduleSettings();
 }
 
 function beginEdit(id) {
   const item = state.associations.find((association) => association.id === id); if (!item) return;
   state.editingId = id; $("association-id").value = id; $("form-title").textContent = "Editar associação"; $("cancel-edit").classList.remove("hidden"); $("save-button").textContent = "Salvar alterações";
-  $("association-name").value = item.name; $("delay-seconds").value = item.delay_seconds; $("association-enabled").checked = item.enabled; $("input-entity").value = item.input_entity_id; $("output-entity").value = item.output_entity_id;
+  $("association-name").value = item.name; $("delay-seconds").value = item.delay_seconds; $("association-enabled").checked = item.enabled; $("schedule-enabled").checked = !!item.schedule_enabled; $("schedule-start").value = String(item.schedule_start || "18:00").slice(0, 5); $("schedule-end").value = String(item.schedule_end || "05:00").slice(0, 5); $("input-entity").value = item.input_entity_id; $("output-entity").value = item.output_entity_id;
   document.querySelector("#nova").scrollIntoView({ behavior: "smooth", block: "start" }); renderEntitySelect("input"); renderEntitySelect("output");
+  updateScheduleSettings();
+}
+
+function updateScheduleSettings() {
+  $("schedule-settings").classList.toggle("hidden", !$("schedule-enabled").checked);
 }
 
 async function submitForm(event) {
   event.preventDefault(); const message = $("form-message"); message.textContent = "Salvando no backend…";
-  const payload = { name: $("association-name").value.trim(), input_entity_id: $("input-entity").value, output_entity_id: $("output-entity").value, delay_seconds: Number($("delay-seconds").value), enabled: $("association-enabled").checked };
+  const payload = { name: $("association-name").value.trim(), input_entity_id: $("input-entity").value, output_entity_id: $("output-entity").value, delay_seconds: Number($("delay-seconds").value), enabled: $("association-enabled").checked, schedule_enabled: $("schedule-enabled").checked, schedule_start: $("schedule-start").value, schedule_end: $("schedule-end").value };
   try { await api(state.editingId ? `associations/${encodeURIComponent(state.editingId)}` : "associations", { method: state.editingId ? "PUT" : "POST", body: JSON.stringify(payload) }); showToast(state.editingId ? "Associação atualizada" : "Associação criada"); resetForm(); await refreshAll(false); document.querySelector("#painel").scrollIntoView({ behavior: "smooth" }); }
   catch (error) { message.textContent = error.message; showToast(error.message, true); }
 }
@@ -138,6 +148,7 @@ $("cancel-edit").addEventListener("click", resetForm);
 $("refresh-button").addEventListener("click", () => refreshAll(true));
 $("input-search").addEventListener("input", () => renderEntitySelect("input"));
 $("output-search").addEventListener("input", () => renderEntitySelect("output"));
+$("schedule-enabled").addEventListener("change", updateScheduleSettings);
 $("input-entity").addEventListener("change", () => renderSelectionNote("input"));
 $("output-entity").addEventListener("change", () => renderSelectionNote("output"));
 $("association-grid").addEventListener("click", (event) => { const button = event.target.closest("button[data-action]"); if (button) cardAction(button.dataset.action, button.dataset.id); });

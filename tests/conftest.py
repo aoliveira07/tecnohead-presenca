@@ -8,12 +8,20 @@ import pytest
 class FakeClock:
     def __init__(self, value: float = 1_000.0):
         self.value = value
+        self.minute_of_day = 12 * 60
 
     def now(self) -> float:
         return self.value
 
     def advance(self, seconds: float) -> None:
         self.value += seconds
+        self.minute_of_day = (self.minute_of_day + seconds / 60) % (24 * 60)
+
+    def minutes(self) -> int:
+        return int(self.minute_of_day)
+
+    def set_time(self, hour: int, minute: int = 0) -> None:
+        self.minute_of_day = hour * 60 + minute
 
 
 class FakeHomeAssistant:

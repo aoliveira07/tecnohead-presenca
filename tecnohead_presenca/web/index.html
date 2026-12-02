@@ -100,6 +100,16 @@
               <label class="toggle-field"><input id="association-enabled" type="checkbox" checked><span class="toggle"></span><span><strong>Habilitada</strong><small>A associação pode comandar a saída.</small></span></label>
             </div>
 
+            <div class="schedule-panel">
+              <div class="step-label"><span>4</span><div><strong>Janela diária de funcionamento</strong><small>Defina quando esta associação pode acender</small></div></div>
+              <label class="toggle-field schedule-toggle"><input id="schedule-enabled" type="checkbox" aria-controls="schedule-settings"><span class="toggle"></span><span><strong>Usar horário diário</strong><small>Desligado = pode funcionar o dia todo.</small></span></label>
+              <div id="schedule-settings" class="schedule-settings hidden">
+                <div class="field"><label for="schedule-start">Começa às</label><input id="schedule-start" type="time" value="18:00" required></div>
+                <div class="field"><label for="schedule-end">Termina às</label><input id="schedule-end" type="time" value="05:00" required></div>
+              </div>
+              <p class="help-text">A regra vale todos os dias. Se o término for menor que o início, o período atravessa a meia-noite — por exemplo, 18:00 até 05:00. Fora dele, esta associação não acende a saída.</p>
+            </div>
+
             <div class="form-actions">
               <span id="form-message" class="form-message" role="status"></span>
               <button class="button button-primary" type="submit" id="save-button">Salvar associação</button>

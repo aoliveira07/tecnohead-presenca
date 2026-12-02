@@ -1,9 +1,10 @@
 # TecnoHead Presença
 
 App instalável pela loja de Apps do Home Assistant OS para associar sensores
-`binary_sensor` a entidades `switch` ou `light`, com atraso independente por
-associação. A lógica fica no backend do App e continua funcionando com o painel
-fechado.
+`binary_sensor` a entidades `switch` ou `light`, com atraso e janela diária
+independentes por associação. A lógica fica no backend do App e continua
+funcionando com o painel fechado. Uma janela como 18:00–05:00 atravessa a
+meia-noite; fora dela, aquela associação não acende a saída.
 
 ## Desenvolvimento local
 
@@ -35,6 +36,10 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8099
 4. Abra **Abrir interface web** pelo Ingress.
 5. Na primeira tela, atualize a descoberta, crie a associação e confirme a
    persistência reabrindo o painel e reiniciando o App.
+
+Em cada associação, ative **Usar horário diário** para definir o início e o
+término do funcionamento. Desativado significa que a associação pode funcionar
+o dia todo.
 
 O App não cria entidades Dingtian nem presume o relé da escada. Ele usa as
 entidades que o Home Assistant já publica. Se a entrada física ainda não for um

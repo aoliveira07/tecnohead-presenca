@@ -29,6 +29,36 @@ def normalize_input_state(value: str | None) -> str:
     return "unavailable"
 
 
+def clock_minutes(value: str) -> int:
+    hour, minute = (int(part) for part in value.split(":", 1))
+    return hour * 60 + minute
+
+
+def local_minutes(timestamp: float) -> int:
+    current = time.localtime(timestamp)
+    return current.tm_hour * 60 + current.tm_min
+
+
+def schedule_window_active(
+    enabled: bool,
+    start: str,
+    end: str,
+    current_minute: int,
+) -> bool:
+    """Return whether a daily schedule permits a new activation right now."""
+
+    if not enabled:
+        return True
+    start_minute = clock_minutes(start)
+    end_minute = clock_minutes(end)
+    current_minute %= 24 * 60
+    if start_minute == end_minute:
+        return True
+    if start_minute < end_minute:
+        return start_minute <= current_minute < end_minute
+    return current_minute >= start_minute or current_minute < end_minute
+
+
 class OutputController:
     """Serializes decisions for each shared output entity."""
 
@@ -124,7 +154,11 @@ class OutputController:
         async with self._locks[output_entity_id]:
             now = self.now()
             for engine in self.engines():
-                if not engine.config.enabled or engine.config.output_entity_id != output_entity_id:
+                if (
+                    not engine.config.enabled
+                    or not engine.schedule_active()
+                    or engine.config.output_entity_id != output_entity_id
+                ):
                     continue
                 if engine.input_state == "on":
                     return
@@ -184,6 +218,7 @@ class AssociationEngine:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         schedule_timers: bool = True,
         persisted: dict[str, Any] | None = None,
+        current_minutes: Callable[[], int] | None = None,
     ):
         self.config = config
         self.output_controller = output_controller
@@ -193,6 +228,7 @@ class AssociationEngine:
         self.sleep = sleep
         self.schedule_timers = schedule_timers
         self.persisted = persisted or {}
+        self.current_minutes = current_minutes or (lambda: local_minutes(self.now()))
         self.input_state = "unavailable"
         self.phase = "unavailable"
         self.deadline_at: float | None = None
@@ -203,16 +239,21 @@ class AssociationEngine:
 
     async def initialize(self, raw_state: str | None) -> None:
         normalized = normalize_input_state(raw_state)
+        schedule_active = self.schedule_active()
+        should_turn_on = False
+        should_reconcile = False
         async with self._lock:
             self.input_state = normalized
             self.last_transition_at = self.now()
+            self._cancel_timer_locked()
             if not self.config.enabled:
                 self.phase = "resting" if normalized == "off" else "unavailable"
                 self.deadline_at = None
-            elif normalized == "on":
+            elif normalized == "on" and schedule_active:
                 self.phase = "motion"
                 self.deadline_at = None
-            elif normalized == "off":
+                should_turn_on = True
+            elif normalized == "off" and schedule_active:
                 restored_deadline = self.persisted.get("deadline_at")
                 restored_state = self.persisted.get("last_input_state")
                 if (
@@ -237,13 +278,19 @@ class AssociationEngine:
                     self.phase = "resting"
             else:
                 self.deadline_at = None
-                self.phase = "unavailable"
-        if self.config.enabled and normalized == "on":
+                self.phase = "unavailable" if normalized == "unavailable" else "outside_schedule"
+                should_reconcile = not schedule_active
+        if should_turn_on:
             await self._turn_on_safely()
+        if should_reconcile:
+            await self.output_controller.reconcile(self.config.output_entity_id)
         await self.persist()
 
     async def handle_state(self, raw_state: str | None, *, source: str = "event") -> None:
         normalized = normalize_input_state(raw_state)
+        schedule_active = self.schedule_active()
+        should_turn_on = False
+        should_reconcile = False
         async with self._lock:
             if normalized == self.input_state:
                 return
@@ -254,16 +301,18 @@ class AssociationEngine:
             if not self.config.enabled:
                 self.phase = "resting" if normalized == "off" else "unavailable"
                 self.deadline_at = None
-            elif normalized == "on":
+            elif normalized == "on" and schedule_active:
                 self.phase = "motion"
                 self.deadline_at = None
-            elif normalized == "off":
+                should_turn_on = True
+            elif normalized == "off" and schedule_active:
                 self.deadline_at = self.now() + self.config.delay_seconds
                 self.phase = "waiting" if self.config.delay_seconds else "resting"
                 self._schedule_timer_locked()
             else:
-                self.phase = "unavailable"
+                self.phase = "unavailable" if normalized == "unavailable" else "outside_schedule"
                 self.deadline_at = None
+                should_reconcile = not schedule_active
         await self.event_recorder(
             event="input_transition",
             message=f"{self.config.name}: entrada {normalized} ({source})",
@@ -273,8 +322,10 @@ class AssociationEngine:
         if not self.config.enabled:
             await self.persist()
             return
-        if normalized == "on":
+        if should_turn_on:
             await self._turn_on_safely()
+        elif should_reconcile:
+            await self.output_controller.reconcile(self.config.output_entity_id)
         elif normalized == "off" and self.config.delay_seconds == 0:
             await self.output_controller.reconcile(self.config.output_entity_id)
         await self.persist()
@@ -285,11 +336,61 @@ class AssociationEngine:
                 return
             self.deadline_at = None
             if self.input_state == "off" and self.config.enabled:
-                self.phase = "resting"
+                self.phase = "resting" if self.schedule_active() else "outside_schedule"
             self._timer_task = None
         if self.config.enabled:
             await self.output_controller.reconcile(self.config.output_entity_id)
         await self.persist()
+
+    async def reconcile_schedule(self) -> None:
+        """Apply a daily window boundary even when the input state did not change."""
+
+        if not self.config.enabled:
+            return
+        schedule_active = self.schedule_active()
+        changed = False
+        should_turn_on = False
+        async with self._lock:
+            if not schedule_active:
+                target_phase = "unavailable" if self.input_state == "unavailable" else "outside_schedule"
+                changed = self.phase != target_phase or self.deadline_at is not None
+                self._cancel_timer_locked()
+                self.deadline_at = None
+                self.phase = target_phase
+            elif self.phase == "outside_schedule":
+                changed = True
+                if self.input_state == "on":
+                    self.phase = "motion"
+                    should_turn_on = True
+                elif self.input_state == "off":
+                    self.phase = "resting"
+                else:
+                    self.phase = "unavailable"
+        if not changed and schedule_active:
+            return
+        if should_turn_on:
+            await self._turn_on_safely()
+        if not schedule_active:
+            await self.output_controller.reconcile(self.config.output_entity_id)
+        if changed:
+            await self.event_recorder(
+                event="schedule_transition",
+                message=(
+                    f"{self.config.name}: janela diária "
+                    f"{'ativa' if schedule_active else 'encerrada'}"
+                ),
+                result="active" if schedule_active else "inactive",
+                association_id=self.config.id,
+            )
+            await self.persist()
+
+    def schedule_active(self) -> bool:
+        return schedule_window_active(
+            self.config.schedule_enabled,
+            self.config.schedule_start,
+            self.config.schedule_end,
+            self.current_minutes(),
+        )
 
     async def cancel(self) -> None:
         async with self._lock:
@@ -311,6 +412,8 @@ class AssociationEngine:
             label = "Aguardando desligamento"
         elif self.phase == "resting":
             label = "Em repouso"
+        elif self.phase == "outside_schedule":
+            label = "Fora do horário"
         else:
             label = "Entidade indisponível"
         return {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-12-02
+
+- Adiciona janela diária individual por associação, com horários que podem atravessar a meia-noite.
+- Impede novas ativações fora da janela e desliga a saída quando o período termina, respeitando associações compartilhadas.
+- Exibe a janela e o estado “Fora do horário” no painel do App.
+- Migra configurações existentes mantendo o funcionamento do dia todo por padrão.
+
 ## [0.1.1] - 2026-12-02
 
 - Corrige a dependência do `TestClient` no runner atual do GitHub Actions.

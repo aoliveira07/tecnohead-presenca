@@ -10,3 +10,11 @@
 @media (max-width:900px) { .app-shell { grid-template-columns:1fr; }.sidebar { position:relative; padding:18px 20px; }.brand { padding:0 0 18px; }.nav { display:flex; gap:6px; overflow:auto; }.nav-link { white-space:nowrap; }.sidebar-foot { position:absolute; right:20px; bottom:20px; padding:0; border:0; }.sidebar-foot>div { display:none; }.main-content { padding-top:30px; }.topbar { align-items:flex-start; flex-direction:column; padding-bottom:42px; }.form-bottom-grid { grid-template-columns:1fr; }.help-grid { grid-template-columns:1fr; } }
 @media (max-width:560px) { .main-content { padding-right:20px; padding-left:20px; }.association-grid { grid-template-columns:1fr; }.association-card { padding:16px; }.card-top { align-items:flex-start; flex-direction:column; }.route { grid-template-columns:1fr; }.route-line { width:1px; height:14px; margin-left:13px; }.form-panel { padding:18px; }.form-actions { align-items:stretch; flex-direction:column; }.form-message { min-height:18px; }.button { width:100%; }.card-actions .button { width:auto; } h1 { font-size:2.65rem; } }
 
+.phase-badge.outside_schedule { color:#6d5b91; background:#eee9fa; }.phase-badge.outside_schedule i { background:#987bd0; }
+.card-chips { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.schedule-chip { color:#6d5b91; background:#eee9fa; border-radius:999px; padding:8px 11px; font-size:.7rem; font-weight:750; white-space:nowrap; }
+.schedule-panel { display:grid; gap:16px; padding:20px 0; border-top:1px solid var(--line); }
+.schedule-toggle { justify-self:start; align-self:auto; }
+.schedule-settings { display:grid; grid-template-columns:repeat(2,minmax(150px,220px)); gap:14px; padding:15px; background:#f7fbfa; border:1px solid var(--line); border-radius:14px; }
+@media (max-width:900px) { .schedule-settings { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:560px) { .schedule-settings { grid-template-columns:1fr; } .card-bottom { align-items:flex-start; flex-direction:column; } .command-state { max-width:100%; text-align:left; } }

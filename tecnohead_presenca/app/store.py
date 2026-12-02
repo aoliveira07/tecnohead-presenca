@@ -42,10 +42,10 @@ class ConfigStore:
         if not isinstance(raw, dict):
             raise ValueError("a raiz da configuração deve ser um objeto")
         data = dict(raw)
-        data.setdefault("schema_version", 1)
+        data.setdefault("schema_version", 2)
         data.setdefault("associations", [])
         data.setdefault("runtime", {})
-        data["schema_version"] = 1
+        data["schema_version"] = 2
         return AppConfig.model_validate(data)
 
     async def snapshot(self) -> AppConfig:
@@ -59,7 +59,7 @@ class ConfigStore:
     ) -> AppConfig:
         async with self._lock:
             self._config = AppConfig(
-                schema_version=1,
+                schema_version=2,
                 associations=[item.model_copy(deep=True) for item in associations],
                 runtime={key: value.model_copy(deep=True) for key, value in runtime.items()},
             )
