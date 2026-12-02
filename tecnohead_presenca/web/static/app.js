@@ -29,6 +29,7 @@ function phaseClass(association) {
   if (association.phase === "motion") return "motion";
   if (association.phase === "waiting") return "waiting";
   if (association.phase === "resting") return "resting";
+  if (association.phase === "outside_schedule") return "outside_schedule";
   return "unavailable";
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1] - 2026-12-02
+
+- Corrige a identificação visual do estado “Fora do horário” no painel.
+
 ## [0.2.0] - 2026-12-02
 
 - Adiciona janela diária individual por associação, com horários que podem atravessar a meia-noite.

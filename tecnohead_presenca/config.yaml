@@ -1,5 +1,5 @@
 name: "TecnoHead Presença"
-version: "0.2.0"
+version: "0.2.1"
 slug: "tecnohead_presenca"
 description: "Associa sensores de presença a relés e luzes do Home Assistant"
 url: "https://github.com/aoliveira07/tecnohead-presenca"
