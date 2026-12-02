@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TecnoHead Presença</title>
+    <link rel="stylesheet" href="static/style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">⌁</div>
+          <div>
+            <strong>TecnoHead</strong>
+            <span>Presença</span>
+          </div>
+        </div>
+        <nav class="nav" aria-label="Navegação principal">
+          <a class="nav-link active" href="#painel"><span>▦</span>Painel</a>
+          <a class="nav-link" href="#nova"><span>＋</span>Nova associação</a>
+          <a class="nav-link" href="#ajuda"><span>?</span>Ajuda</a>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="connection-dot" id="connection-dot"></span>
+          <div>
+            <strong id="connection-label">Verificando conexão</strong>
+            <small id="version-label">App</small>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">HOME ASSISTANT · INGRESS</p>
+            <h1>Presença que acompanha a casa.</h1>
+            <p class="lead">Associe cada entrada a uma saída e deixe o backend cuidar do ciclo enquanto você segue usando o Home Assistant.</p>
+          </div>
+          <button class="button button-light" id="refresh-button" type="button">↻ Atualizar</button>
+        </header>
+
+        <section id="painel" class="section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">VISÃO GERAL</p>
+              <h2>Associações</h2>
+            </div>
+            <div class="summary-pills">
+              <span class="summary-pill" id="association-count">0 associações</span>
+              <span class="summary-pill" id="active-count">0 em movimento</span>
+            </div>
+          </div>
+          <div id="association-grid" class="association-grid"></div>
+          <div id="empty-state" class="empty-state hidden">
+            <div class="empty-icon">⌁</div>
+            <h3>Nenhuma associação cadastrada</h3>
+            <p>Comece escolhendo um sensor e uma saída do Home Assistant.</p>
+            <a class="button button-primary" href="#nova">Criar primeira associação</a>
+          </div>
+        </section>
+
+        <section id="nova" class="section form-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CONFIGURAÇÃO</p>
+              <h2 id="form-title">Nova associação</h2>
+            </div>
+            <button class="button button-quiet hidden" id="cancel-edit" type="button">Cancelar edição</button>
+          </div>
+          <form id="association-form" class="panel form-panel">
+            <input id="association-id" type="hidden">
+            <div class="field full-width">
+              <label for="association-name">Nome</label>
+              <input id="association-name" maxlength="120" placeholder="Escada – piso inferior" required>
+            </div>
+
+            <div class="field-group">
+              <div class="step-label"><span>1</span><div><strong>Entidade de entrada</strong><small>binary_sensor · movimento ou entrada digital</small></div></div>
+              <label class="sr-only" for="input-search">Pesquisar entrada</label>
+              <input id="input-search" class="search-input" placeholder="Pesquisar por nome ou entity_id" autocomplete="off">
+              <select id="input-entity" class="entity-select" size="5" required aria-label="Entidade de entrada"></select>
+              <p class="selection-note" id="input-selection-note">Selecione uma entidade para ver o estado ao vivo.</p>
+            </div>
+
+            <div class="field-group">
+              <div class="step-label"><span>2</span><div><strong>Relé ou luz de saída</strong><small>switch ou light · comando explícito</small></div></div>
+              <label class="sr-only" for="output-search">Pesquisar saída</label>
+              <input id="output-search" class="search-input" placeholder="Pesquisar por nome ou entity_id" autocomplete="off">
+              <select id="output-entity" class="entity-select" size="5" required aria-label="Relé ou luz de saída"></select>
+              <p class="selection-note" id="output-selection-note">Selecione uma entidade para ver o estado retornado pelo HA.</p>
+            </div>
+
+            <div class="form-bottom-grid">
+              <div class="field">
+                <div class="step-label"><span>3</span><div><strong>Tempo para apagar</strong><small>Atraso depois do repouso</small></div></div>
+                <div class="seconds-input"><input id="delay-seconds" type="number" min="0" max="86400" step="1" value="30" required><span>segundos</span></div>
+                <p class="help-text">A contagem começa quando o sensor deixa de indicar movimento. Uma nova detecção cancela a contagem.</p>
+              </div>
+              <label class="toggle-field"><input id="association-enabled" type="checkbox" checked><span class="toggle"></span><span><strong>Habilitada</strong><small>A associação pode comandar a saída.</small></span></label>
+            </div>
+
+            <div class="form-actions">
+              <span id="form-message" class="form-message" role="status"></span>
+              <button class="button button-primary" type="submit" id="save-button">Salvar associação</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="ajuda" class="section help-section">
+          <div class="section-heading"><div><p class="eyebrow">COMO FUNCIONA</p><h2>Leitura rápida</h2></div></div>
+          <div class="help-grid">
+            <article class="help-card"><span class="help-number">01</span><h3>Movimento liga</h3><p>Quando a entrada passa a ativa, a saída liga na hora e qualquer espera anterior é cancelada.</p></article>
+            <article class="help-card"><span class="help-number">02</span><h3>Repouso inicia a espera</h3><p>O atraso é contado pelo backend. Eventos repetidos no mesmo estado não empurram o prazo.</p></article>
+            <article class="help-card"><span class="help-number">03</span><h3>Saída compartilhada</h3><p>Uma luz só desliga quando todas as associações habilitadas que usam aquela saída estão seguras para desligar.</p></article>
+          </div>
+          <p class="footer-note">Os estados mostrados aqui vêm do Home Assistant. “Comando enviado” confirma o envio; “retorno confirmado” aparece quando o estado observado volta pelo HA.</p>
+        </section>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status"></div>
+    <script src="static/app.js"></script>
+  </body>
+</html>
+

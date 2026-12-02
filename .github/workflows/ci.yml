@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tecnohead_presenca/requirements.txt
+      - run: python -m pip install -r tecnohead_presenca/requirements.txt pytest pytest-asyncio ruff pyyaml
+      - run: ruff check tecnohead_presenca/app tests
+      - run: pytest -q
+      - name: Validate App metadata
+        working-directory: .
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          cfg = yaml.safe_load(Path("tecnohead_presenca/config.yaml").read_text(encoding="utf-8"))
+          assert cfg["slug"] == "tecnohead_presenca"
+          assert cfg["ingress"] is True
+          assert cfg["ingress_port"] == 8099
+          assert cfg["homeassistant_api"] is True
+          assert set(cfg["arch"]) == {"amd64", "aarch64"}
+          assert Path("repository.yaml").exists()
+          print("config.yaml OK")
+          PY
+  container:
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./tecnohead_presenca
+          file: ./tecnohead_presenca/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+          tags: tecnohead-presenca:ci
+
