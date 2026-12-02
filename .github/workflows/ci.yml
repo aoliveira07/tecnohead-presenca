@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: tecnohead_presenca/requirements.txt
-      - run: python -m pip install -r tecnohead_presenca/requirements.txt pytest pytest-asyncio ruff pyyaml
+      - run: python -m pip install -r tecnohead_presenca/requirements.txt pytest pytest-asyncio ruff pyyaml httpx2
       - run: ruff check tecnohead_presenca/app tests
       - run: pytest -q
       - name: Validate App metadata
